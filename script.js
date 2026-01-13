@@ -1,78 +1,88 @@
 /*
-Alumno: Said Oudrhich
-Práctica: Mapa interactivo con Leaflet, localStorage y Canvas
+Said Oudrhich
+Mapa con Leaflet + localStorage + Canvas
 */
 
-// Inicializar mapa
-const map = L.map('map').setView([40.4168, -3.7038], 6); // Lat/Lng Madrid
+var map = L.map('map').setView([40.4168, -3.7038], 6);
 
-// Capa de mapa
 L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
     attribution: '© OpenStreetMap'
 }).addTo(map);
 
-// Referencias a inputs
-const latInput = document.getElementById('lat');
-const lngInput = document.getElementById('lng');
+var latInput = document.getElementById('lat');
+var lngInput = document.getElementById('lng');
+var canvas = document.getElementById('canvas');
+var ctx = canvas.getContext('2d');
 
-// Recuperar ubicaciones desde localStorage
-let ubicaciones = JSON.parse(localStorage.getItem('ubicaciones')) || [];
+// cargo las ubicaciones guardadas o empiezo con array vacio
+var ubicaciones = JSON.parse(localStorage.getItem('ubicaciones')) || [];
 
-// Dibujar marcadores existentes
-ubicaciones.forEach(pos => {
-    L.marker([pos.lat, pos.lng]).addTo(map);
-});
+// pongo los marcadores que ya habia
+for (var i = 0; i < ubicaciones.length; i++) {
+    L.marker([ubicaciones[i].lat, ubicaciones[i].lng]).addTo(map);
+}
 
-// Actualizar coordenadas al mover el mouse
-map.on('mousemove', e => {
+// muestro lat/lng cuando muevo el raton
+map.on('mousemove', function(e) {
     latInput.value = e.latlng.lat.toFixed(5);
     lngInput.value = e.latlng.lng.toFixed(5);
 });
 
-// Guardar ubicación al hacer clic
-map.on('click', e => {
-    const nuevaPos = { lat: e.latlng.lat, lng: e.latlng.lng };
-    ubicaciones.push(nuevaPos);
-
-    // Guardar en localStorage
+// al hacer click guardo la posicion
+map.on('click', function(e) {
+    var pos = {
+        lat: e.latlng.lat,
+        lng: e.latlng.lng
+    };
+    ubicaciones.push(pos);
     localStorage.setItem('ubicaciones', JSON.stringify(ubicaciones));
-
-    // Añadir marcador al mapa
-    L.marker([nuevaPos.lat, nuevaPos.lng]).addTo(map);
-
-    // Actualizar gráfico en canvas
-    dibujarCanvas();
+    
+    L.marker([pos.lat, pos.lng]).addTo(map);
+    dibujarGrafico();
 });
 
-// Dibujar gráfico con Canvas
-const canvas = document.getElementById('canvas');
-const ctx = canvas.getContext('2d');
-
-function dibujarCanvas() {
+function dibujarGrafico() {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-    // Ejes
+    
+    // dibujo los ejes
+    ctx.strokeStyle = '#333';
     ctx.beginPath();
     ctx.moveTo(30, 10);
-    ctx.lineTo(30, 190);
-    ctx.lineTo(390, 190);
+    ctx.lineTo(30, 180);
+    ctx.lineTo(380, 180);
     ctx.stroke();
-
-    // Dibujar puntos de ubicaciones
-    ubicaciones.forEach((pos, index) => {
-        // Normalizar lat/lng para el canvas
-        const x = 30 + (pos.lng + 180) * (360 / canvas.width); // simple aproximación
-        const y = 190 - (pos.lat + 90) * (180 / canvas.height);
+    
+    ctx.fillStyle = '#555';
+    ctx.font = '10px Arial';
+    ctx.fillText('Lat', 12, 20);
+    ctx.fillText('Lng', 365, 175);
+    
+    // dibujo cada punto
+    for (var i = 0; i < ubicaciones.length; i++) {
+        var u = ubicaciones[i];
+        
+        // paso las coordenadas al tamaño del canvas
+        var x = 40 + ((u.lng + 180) / 360) * 320;
+        var y = 170 - ((u.lat + 90) / 180) * 150;
         
         ctx.fillStyle = 'red';
         ctx.beginPath();
-        ctx.arc(x, y, 5, 0, 2 * Math.PI);
+        ctx.arc(x, y, 5, 0, Math.PI * 2);
         ctx.fill();
-
-        ctx.fillStyle = 'black';
-        ctx.fillText(index + 1, x + 6, y - 6);
-    });
+        
+        // numero al lado del punto
+        ctx.fillStyle = '#000';
+        ctx.fillText((i + 1), x + 7, y - 5);
+    }
 }
 
-// Dibujar inicialmente si hay ubicaciones
-if (ubicaciones.length > 0) dibujarCanvas();
+// si ya hay ubicaciones las dibujo
+if (ubicaciones.length > 0) {
+    dibujarGrafico();
+}
+
+// boton para limpiar todo
+document.getElementById('btnLimpiar').onclick = function() {
+    localStorage.removeItem('ubicaciones');
+    location.reload();
+};
